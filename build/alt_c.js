@@ -197,36 +197,40 @@ function askCard(log,snap,note){const applied=log.filter(r=>r.ok&&!r.nav),failed
       c.classList.add("rev");st.textContent=T("Reverted.");u.textContent=c._redoSig?T("Redo"):T("Reverted");if(!c._redoSig)u.disabled=true};
     row.append(u,st);c.append(row)}
   $("askLog").scrollTop=1e9;return c}
-async function askSend(text){text=String(text??$("askIn").value).trim();if(!text)return;
+async function askSend(text,ao){text=String(text??$("askIn").value).trim();const AX=window.ASKX||null;let att=ao&&ao.att||null;if(!text&&!att&&!(AX&&AX.count()))return; /* ASK_ATTACH: files in the composer go with this question */
   if(ASK.busy){toast(T("Claude is still working. Press Stop first."));return}
   if(WEB.mode==="view"){openAsk();const b=askEl("am a err",T("You're in Viewing mode, so Claude can't change the presentation. Switch to Editing first."));b.removeAttribute("data-no-i18n");return}
   if(!sample){if($("ask").hidden)openAsk();askIntro();toast(T("Claude features need the Claude app. Open PowerPoint AI Alt in Claude to use them."));return}
   if(aiCtl){toast("Claude is still working on the last request. Stop it first.");return}
   if(masterMode)exitMaster();if($("ask").hidden)openAsk();
   const ae=document.activeElement;if(ae&&ae.isContentEditable)ae.blur();
-  $("askIn").value="";$("askLog").querySelector(".aintro")?.remove();$("askSug").replaceChildren();ASK.last=text;
-  askEl("am u",text);const bubble=askEl("am a wait",T("Thinking…"));
+  if(!att&&AX)att=AX.take();if(!text&&att)text=AX.defaultQuestion(att);if(!text)return;
+  $("askIn").value="";$("askIn").style.height="";$("askLog").querySelector(".aintro")?.remove();$("askSug").replaceChildren();ASK.last=text;
+  {const ub=askEl("am u",text);if(att)ub.append(AX.sentChips(att))}const bubble=askEl("am a wait",T("Thinking…"));
   const ctl=new AbortController();ASK.ctl=ctl;aiCtl=ctl;askBusy(true);
   const snap=JSON.stringify(deck);const log=[];let streamed="";
   const st=askState();const hist6=ASK.turns.slice(-6).map(t=>`${t.role==="user"?"Person":"You"}: ${t.text}`).join("\n");
-  const prompt=`${ASK_RULES()}
+  const mkPrompt=ax=>`${ASK_RULES()}
 
 CURRENT PRESENTATION${st.brief?" (brief: only slides near the current one are complete; call get_deck for the rest)":""}
 ${st.json}
-${hist6?`\nEARLIER IN THIS CHAT\n${hist6}\n`:""}
+${hist6?`\nEARLIER IN THIS CHAT\n${hist6}\n`:""}${ax.text?`\n${ax.text}\n`:""}
 REQUEST
 ${text}`;
   const onStep=m=>{if(!streamed){bubble.textContent=m}};
   let reply="",err=null,truncated=false,usedTools=true;
   try{
+    if(att&&att.files.some(f=>f.state==="reading"))onStep(T("Reading the attached files…"));
+    const ax=AX?await Promise.race([AX.compose(att),new Promise((_,rej)=>{if(ctl.signal.aborted)rej({code:"cancelled"});ctl.signal.addEventListener("abort",()=>rej({code:"cancelled"}))})]):{text:"",images:[]};
+    const prompt=mkPrompt(ax);const imgOpt=ax.images.length?{images:ax.images}:{};
     let lim=null;try{lim=await sample.limits?.()}catch{}
     if(lim&&new Blob([prompt]).size>(lim.maxPromptBytes||262144)-2000)throw {code:"prompt_too_large"};
     if(lim&&!lim.tools)usedTools=false;
     if(usedTools){
-      try{const r=await sample(prompt,{signal:ctl.signal,tools:askTools(log,onStep),modelTier:"default",onText:({text})=>{streamed=text;bubble.classList.remove("wait");bubble.textContent=text;$("askLog").scrollTop=1e9}});reply=r?.text||"";truncated=!!r?.truncated}
+      try{const r=await sample(prompt,{...imgOpt,signal:ctl.signal,tools:askTools(log,onStep),modelTier:"default",onText:({text})=>{streamed=text;bubble.classList.remove("wait");bubble.textContent=text;$("askLog").scrollTop=1e9}});reply=r?.text||"";truncated=!!r?.truncated}
       catch(e){if(e?.code==="tools_unavailable"&&!log.length)usedTools=false;else throw e}}
     if(!usedTools){
-      const r=await sample.json(prompt+`\n\nTools are not available in this view, so answer with ONE JSON object and nothing else: {"reply":"one or two sentences for the person","ops":[ ...operations exactly as documented above... ]}. Use "ops":[] when the request is a question or cannot be done.`,{signal:ctl.signal,modelTier:"default",cache:false});
+      const r=await sample.json(prompt+`\n\nTools are not available in this view, so answer with ONE JSON object and nothing else: {"reply":"one or two sentences for the person","ops":[ ...operations exactly as documented above... ]}. Use "ops":[] when the request is a question or cannot be done.`,{...imgOpt,signal:ctl.signal,modelTier:"default",cache:false});
       if(!r||typeof r!=="object"||Array.isArray(r)||("ops" in r&&!Array.isArray(r.ops)))throw {code:"invalid_json"};
       if(ctl.signal.aborted)throw {code:"cancelled"};
       onStep(T("Changing the presentation…"));askRunOps(r.ops||[],log);reply=typeof r.reply==="string"?r.reply:""}
@@ -240,15 +244,17 @@ ${text}`;
   if(err){bubble.classList.toggle("err",!cancelled);
     const msg=cancelled?T(applied.length?"Stopped. The changes already made are listed below; Undo takes them back.":"Stopped. Nothing was changed."):T(ERR[err.code]||"Claude couldn't finish that. Try again.")+(applied.length?" "+T("The changes already made are listed below; Undo takes them back."):"");
     bubble.textContent=(reply&&!cancelled?reply+"\n\n":"")+msg;
+    if(err.code==="images_unavailable"||err.code==="image_rejected")window.ASKX?.refresh();
     if(err.code==="not_granted"||err.code==="sampling_disabled"){sample=null;updAI()}
-    else if(!cancelled){const rb=document.createElement("button");rb.className="btn sm";rb.textContent=T("Try again");rb.style.marginTop="6px";rb.onclick=()=>{rb.remove();askSend(text)};const w=askEl("aretry");w.removeAttribute("data-no-i18n");w.append(rb)}}
+    else if(!cancelled){const rb=document.createElement("button");rb.className="btn sm";rb.textContent=T("Try again");rb.style.marginTop="6px";rb.onclick=()=>{rb.remove();askSend(text,{att})};const w=askEl("aretry");w.removeAttribute("data-no-i18n");w.append(rb)}}
   else{const claims=!applied.length&&!log.length;bubble.textContent=reply.trim()||T(applied.length?"Done.":"I couldn't do that here.");void claims}
   let note=truncated?T("Claude's answer was cut short. Only the changes listed here were applied."):null;
   askCard(log,snap,note);
-  ASK.turns.push({role:"user",text:text.slice(0,600)},{role:"assistant",text:(reply.trim().slice(0,400)||"(no reply)")+(applied.length?` [applied: ${applied.map(r=>r.did).join("; ").slice(0,500)}]`:" [no changes applied]")});
+  if(att&&AX)AX.commit(att);
+  ASK.turns.push({role:"user",text:text.slice(0,600)+(att&&att.names.length?` [attached: ${att.names.join(", ")}]`:"")},{role:"assistant",text:(reply.trim().slice(0,400)||"(no reply)")+(applied.length?` [applied: ${applied.map(r=>r.did).join("; ").slice(0,500)}]`:" [no changes applied]")});
   $("askLog").scrollTop=1e9;setTimeout(()=>$("askIn").focus(),30);
 }
-function wireAsk(){$("askClose").onclick=closeAsk;$("askNew").onclick=()=>{if(ASK.busy){toast(T("Claude is still working. Press Stop first."));return}ASK.turns=[];askIntro();$("askIn").focus()};
+function wireAsk(){$("askClose").onclick=closeAsk;$("askNew").onclick=()=>{if(ASK.busy){toast(T("Claude is still working. Press Stop first."));return}ASK.turns=[];window.ASKX?.reset();askIntro();$("askIn").focus()};
   $("askSend").onclick=()=>{if(ASK.busy)askAbort();else askSend()};
   const inp=$("askIn");inp.addEventListener("keydown",e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==="Enter"&&!e.shiftKey&&!e.altKey){e.preventDefault();if(!ASK.busy)askSend()}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(ASK.busy)askAbort();else closeAsk()}});
   inp.addEventListener("input",()=>{inp.style.height="auto";inp.style.height=Math.min(140,inp.scrollHeight+2)+"px"})}

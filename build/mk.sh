@@ -3,8 +3,9 @@
 set -e
 cd $SCRATCH/alt-ppt2
 # python3 pw/gen.py  (generator not published: it reads a private inventory; its output pw/pw_data.js is included)
-cat alt_a.js alt_b.js alt_d.js alt_c.js pw/shapes.js pw/pw_theme.js pw/pw_data.js pw/pw_core.js pw/pw_act.js pw/pw_ui.js pw/pw_more.js pw/pw_r3.js > alt.js
+cat alt_a.js alt_b.js alt_d.js alt_c.js pw/shapes.js pw/pw_theme.js pw/pw_data.js pw/pw_core.js pw/pw_act.js pw/pw_ui.js pw/pw_more.js pw/pw_r3.js pw/ask_attach.js pw/ask_attach_pw.js pw/ask_entry.js pw/ask_entry_pw.js > alt.js
 echo 'try{pwInit()}catch(e){console.error("pwInit",e)}' >> alt.js
+echo 'try{askEntryInit()}catch(e){console.error("askEntryInit",e)}' >> alt.js
 node --check alt.js
 python3 build.py
 A=$STORE_REPO

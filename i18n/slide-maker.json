@@ -1387,7 +1387,14 @@
   "1. 2. 3. Numbering": "1. 2. 3. 编号",
   "Pen thickness": "笔的粗细",
   "This slide has no transition. Pick one in the gallery first.": "此幻灯片没有切换效果。请先在库中选择一个。",
-  "Office Theme": "Office 主题"
+  "Office Theme": "Office 主题",
+  "Reading the attached files…": "正在读取附加的文件…",
+  "Claude can't see images in this view. Remove the images and ask again.": "这里 Claude 看不了图片。移除图片后再问一次。",
+  "Claude couldn't take one of the attached images. Remove it and ask again.": "Claude 接收不了其中一张附加的图片。移除它后再问一次。",
+  "Attach files": "添加文件",
+  "Drop files for Claude to read": "松开，把文件交给 Claude 读",
+  "Summarize the attached file.": "总结一下附加的文件。",
+  "Summarize the attached files.": "总结一下附加的文件。"
  },
  "patterns": [
   [

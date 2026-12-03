@@ -175,13 +175,17 @@ rep('''  updAI();
 rep('''new BroadcastChannel("ai-slide-maker")''', '''new BroadcastChannel("ai-slide-maker")''')
 
 rep("""startMove(e,p,{clickEdit:was?hit:null});return}""", """startMove(e,p,{clickEdit:was||clickEdits(e,hit)?hit:null});return}""")
+# owner 2026-12-03: every Claude call uses modelTier "default" (no "quick")
+rep('''?"quick":"default")});''', '''?"default":"default")});''')
+rep('''{label:"Proofreading",tier:"quick"}),{icon:"check"});''', '''{label:"Proofreading",tier:"default"}),{icon:"check"});''')
 exec((HERE / "patch_pf.py").read_text())
-css = (HERE / "alt.css").read_text() + "\n" + (HERE / "pw" / "pw.css").read_text()
+css = (HERE / "alt.css").read_text() + "\n" + (HERE / "pw" / "pw.css").read_text() + "\n" + (HERE / "pw" / "ask_attach.css").read_text() + "\n" + (HERE / "pw" / "ask_entry.css").read_text() + "\n" + (HERE / "pw" / "ask_entry_pw.css").read_text()
 js = (HERE / "alt.js").read_text()
 i0=s.index("</style>");s=s[:i0]+css+"\n"+s[i0:]
 marker = "</script>\n<script>\n/*INSTALL_PROMPT*/"
 rep(marker, "</script>\n<script>\n" + js + "\n</script>\n<script>\n/*INSTALL_PROMPT*/")
 exec((HERE / "rg1_patch.py").read_text())
 exec((HERE / "qa_r1_patch.py").read_text())
+exec((HERE / "copy_prompt_patch.py").read_text())  # shared copy: "Make your own copy" when Claude is off, 2026-12-03
 APP.write_text(s)
 print("built", len(s))

@@ -1,0 +1,16 @@
+/* PowerPoint placement of the shared Ask Claude entry: last in the title row, only in the editor */
+#top .ask-entry{margin-left:6px}
+#top:has(#edTools[hidden]) .ask-entry{display:none}
+#ask .askt .ask-entry-ic{width:16px;height:16px;color:var(--ask-clay-fg);flex:none}
+svg.i-spark,svg.i-designer{color:var(--ask-clay-fg)}
+.ask-entry svg.i-spark{color:inherit}
+.rp.pwrp svg.i-designer>:nth-child(1),svg.i-designer>.ask-spk,svg.i-spark>.ask-spk{fill:currentColor!important;stroke:none!important}
+.rb.ai svg.i-designer,.rb.ai svg.i-spark{stroke:none}
+.aa-clip.ask-clay-icon:hover{background:var(--ask-clay-bg)}
+.ask-clay-send:hover{filter:brightness(1.06)}
+/* inside the Ask Claude pane everything that is Ask Claude's own is clay (owner 2026-12-03): title + icon, the person's bubble, focus ring, links */
+#ask .askt{color:var(--ask-clay-fg)}
+#ask .askt .ask-entry-ic{stroke:none;fill:currentColor}
+#ask .am.u{background:var(--aa-me,rgba(217,119,87,.12))}
+#ask .askin textarea:focus{border-color:var(--ask-clay-solid);box-shadow:0 0 0 2px rgba(217,119,87,.22)}
+#askLog a{color:var(--ask-clay-fg)}
